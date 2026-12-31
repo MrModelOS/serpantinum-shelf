@@ -14,9 +14,7 @@ Rectangle {
     width: plugin.s(50)
     height: width
     radius: 10 * unit
-    color: Qt.tint(theme.mantle, Qt.alpha(theme.yellow, 0.84))
-    border.width: plugin.s(2)
-    border.color: theme.mantle
+    color: theme.peach
 
     Rectangle {
         anchors.centerIn: parent
@@ -50,8 +48,6 @@ Rectangle {
         height: 10 * parcel.unit
         radius: 4 * parcel.unit
         color: parcel.metal
-        border.width: parcel.plugin.s(1)
-        border.color: parcel.theme.crust
 
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -59,9 +55,7 @@ Rectangle {
             width: 8 * parcel.unit
             height: 13 * parcel.unit
             radius: 3 * parcel.unit
-            color: parcel.theme.mantle
-            border.width: parcel.plugin.s(2)
-            border.color: parcel.accent
+            color: parcel.accent
             transformOrigin: Item.Top
             rotation: 18 * (1 - parcel.closure) - 50 * parcel.closure * (1 - parcel.closure)
         }

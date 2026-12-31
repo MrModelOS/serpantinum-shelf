@@ -33,9 +33,7 @@ Item {
         width: parent.width + root.plugin.s(6) * root.stretch
         height: root.plugin.s(24) - root.plugin.s(3) * root.stretch
         radius: root.plugin.s(8)
-        color: root.theme.surface0
-        border.color: root.theme.base
-        border.width: root.plugin.s(2)
+        color: root.theme.surface1
         Rectangle {
             anchors.centerIn: parent
             width: root.plugin.s(15)

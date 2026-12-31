@@ -51,8 +51,7 @@ Item {
         worker.stdinEnabled = false;
     }
 
-    // SDK 2.8.0 has no plugin.run; newer SDKs can terminate a job twice on
-    // revocation. Own the pipe and let EOF finish teardown before restarting.
+    // Close stdin on revocation so the helper can remove its bindings before restarting.
     Process {
         id: worker
         onRunningChanged: {

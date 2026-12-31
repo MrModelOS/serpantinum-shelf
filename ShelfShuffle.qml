@@ -42,7 +42,6 @@ Item {
             root.kind = kind;
             root.direction = direction;
             trail.height = root.height;
-            trail.tint = root.accent;
             trail.active = true;
             flight.start();
         }
@@ -83,7 +82,6 @@ Item {
 
     Loader {
         id: trail
-        property color tint
         active: false
         width: root.width
         opacity: 1 - root.blend
@@ -107,13 +105,12 @@ Item {
         ]
         sourceComponent: StackTrail {
             plugin: root.plugin
-            accent: trail.tint
+            accent: root.accent
             list: root.list
         }
     }
 
-    // Only the blank card needs its own rim. It emerges behind the old stack
-    // before its live empty-state illustration resolves above it.
+    // Show the blank card behind the departing stack.
     Rectangle {
         visible: root.moving && root.birth
         z: -1
@@ -122,8 +119,7 @@ Item {
         x: root.pageX
         y: root.pageY
         radius: root.plugin.s(16)
-        color: Qt.tint(root.plugin.theme.base, Qt.alpha(root.accent, 0.08))
-        border.color: Qt.alpha(root.accent, 0.42)
+        color: root.plugin.theme.surface0
         opacity: 1 - root.blend
         rotation: root.pageAngle
         transform: Scale {

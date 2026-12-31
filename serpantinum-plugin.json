@@ -7,7 +7,7 @@
   "description": "@description",
   "authors": ["MrModelOS"],
   "license": "AGPL-3.0-or-later",
-  "serpantinum": ">=2.8.0",
+  "serpantinum": ">=2.8.3",
   "tags": ["files", "drag-and-drop", "productivity"],
   "icon": "󰉒",
   "i18n": "i18n",

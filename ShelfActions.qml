@@ -176,8 +176,7 @@ Item {
         }
         opacity: Math.min(1, root.bloom * 3)
         radius: root.plugin.s(16) + (1 - root.bloom) * Math.min(width, height) * 0.36
-        color: Qt.tint(root.theme.mantle, Qt.alpha(root.accent, 0.4 * (1 - root.bloom)))
-        border.color: root.theme.surface1
+        color: root.theme.surface0
         Accessible.role: Accessible.PopupMenu
         Accessible.name: root.plugin.t("actions")
 
@@ -282,8 +281,7 @@ Item {
         x: Math.max(0, Math.min(root.width - width, root.originX - width / 2))
         y: Math.max(0, Math.min(root.height - height, root.originY - height / 2))
         radius: width * 0.42
-        color: root.theme.mantle
-        border.color: Qt.tint(root.theme.surface1, Qt.alpha(root.accent, mark.check * 0.55))
+        color: root.theme.surface0
         opacity: fade
         scale: 0.82 + fade * 0.18 + mark.check * (1 - mark.check) * 0.32
     }
@@ -392,7 +390,7 @@ Item {
         height: root.plugin.s(34)
         radius: root.plugin.s(9)
         opacity: enabled ? 1 : 0.55
-        color: Qt.alpha(tint, hit.pressed ? 0.22 : hit.containsMouse ? 0.13 : 0)
+        color: hit.pressed ? root.theme.surface2 : hit.containsMouse ? root.theme.surface1 : "transparent"
         Behavior on color {
             ColorAnimation {
                 duration: 80

@@ -11,7 +11,6 @@ Rectangle {
     readonly property var theme: plugin.theme
     radius: plugin.s(16)
     color: theme.base
-    border.color: Qt.alpha(accent, 0.18)
 
     Component.onCompleted: {
         const shelf = plugin.main;
@@ -68,7 +67,7 @@ Rectangle {
         width: card.width
         height: card.plugin.s(group ? 82 : 56)
         radius: card.plugin.s(group ? 16 : 12)
-        color: Qt.alpha(card.accent, group ? 0.075 : selected ? 0.12 : 0)
+        color: group || selected ? card.theme.surface0 : "transparent"
         Preview {
             id: cover
             plugin: card.plugin
@@ -113,40 +112,12 @@ Rectangle {
         anchors.centerIn: parent
         sourceComponent: Column {
             spacing: card.plugin.s(5)
-            Item {
+            PocketMark {
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: card.plugin.s(56)
-                height: card.plugin.s(48)
-                Repeater {
-                    model: 2
-                    Rectangle {
-                        required property int index
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.horizontalCenterOffset: card.plugin.s(index ? 5 : -5)
-                        y: card.plugin.s(index ? 6 : 2)
-                        width: card.plugin.s(27)
-                        height: card.plugin.s(32)
-                        radius: card.plugin.s(5)
-                        color: index ? card.accent : card.theme.blue
-                        rotation: index ? 7 : -7
-                    }
-                }
-                Rectangle {
-                    anchors.bottom: parent.bottom
-                    width: parent.width
-                    height: card.plugin.s(24)
-                    radius: card.plugin.s(8)
-                    color: card.theme.surface0
-                    border.width: card.plugin.s(2)
-                    border.color: card.theme.base
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: card.plugin.s(15)
-                        height: card.plugin.s(3)
-                        radius: height / 2
-                        color: card.theme.subtext1
-                    }
-                }
+                plugin: card.plugin
+                accent: card.accent
+                opening: 0
+                stretch: 0
             }
             PluginText {
                 anchors.horizontalCenter: parent.horizontalCenter

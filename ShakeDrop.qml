@@ -8,10 +8,11 @@ PluginWindow {
     id: root
     required property point dockPoint
     required property bool overShelf
+    required property bool suspended
     signal docked
 
     readonly property var shelf: plugin.main
-    readonly property bool available: !!shelf && !shelf.sending && shelf.gesture.requested
+    readonly property bool available: !suspended && !!shelf && !shelf.sending && shelf.gesture.requested
         && (checking ? shelf.gesture.held && shelf.gesture.peekEnabled : shelf.gesture.shakeEnabled)
     enum Phase {
         Dormant,
@@ -80,7 +81,7 @@ PluginWindow {
 
     function probe(x, y, dx, dy, identify) {
         const localX = x - output.x, localY = y - output.y;
-        if (overShelf || localX < 0 || localY < 0 || localX >= output.width || localY >= output.height)
+        if (suspended || overShelf || localX < 0 || localY < 0 || localX >= output.width || localY >= output.height)
             return;
         if (phase !== ShakeDrop.Dormant) {
             // A late relocation must not steal an active pocket. Once the drop

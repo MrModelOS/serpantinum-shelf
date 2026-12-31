@@ -17,7 +17,7 @@ Item {
     property int rank: 0
     readonly property var entry: items && items[0] || null
     readonly property bool hovered: hover.hovered
-    readonly property bool highlighted: hovered || more.hovered || removeButton.hovered
+    readonly property bool highlighted: hovered || more.isHoveredOrHighlighted || removeButton.isHoveredOrHighlighted
     readonly property bool pressed: tap.pressed || context.pressed || handle.active
     readonly property bool selectable: !group && entry?.kind === "file" && shelf.files.length > 1
     readonly property bool selected: selectable && shelf.selectedIds.has(entry.id)
@@ -117,7 +117,8 @@ Item {
         rotation: row.edgeSign * (7 * row.rewind - 6 * row.toss + 1.4 * row.knock - 2.5 * row.recoil)
         opacity: (1 - row.curtain) * (1 - row.rewind * row.rewind) * (1 - Math.max(0, row.toss))
         radius: row.plugin.s(row.group ? 16 : 12)
-        color: row.group ? Qt.alpha(row.accent, row.pressed || row.receiving ? 0.16 : row.highlighted ? 0.13 : 0.075) : row.selected ? Qt.alpha(row.accent, row.pressed ? 0.22 : row.highlighted ? 0.18 : 0.12) : Qt.alpha(row.theme.text, row.pressed ? 0.1 : row.highlighted ? 0.06 : 0)
+        color: row.pressed || (row.highlighted && (row.group || row.selected)) ? row.theme.surface1
+            : row.group || row.selected || row.highlighted ? row.theme.surface0 : "transparent"
         Behavior on color {
             ColorAnimation {
                 duration: 100
@@ -131,7 +132,7 @@ Item {
             active: opacity > 0
             sourceComponent: Rectangle {
                 radius: card.radius
-                color: row.theme.base
+                color: row.theme.surface0
                 RectangularShadow {
                     z: -1
                     anchors.fill: parent
@@ -194,14 +195,11 @@ Item {
             radius: width / 2
             visible: row.selectable && (row.selected || row.highlighted || row.choosing)
             color: row.selected ? row.accent : row.theme.base
-            border.color: row.selected ? row.theme.base : row.theme.subtext0
-            border.width: row.plugin.s(2)
             PluginIcon {
-                visible: row.selected
                 anchors.centerIn: parent
-                text: "󰄬"
-                color: row.theme.base
-                font.pixelSize: row.plugin.s(13)
+                text: row.selected ? "󰄬" : "󰝦"
+                color: row.selected ? row.theme.base : row.theme.subtext1
+                font.pixelSize: row.plugin.s(row.selected ? 14 : 18)
             }
         }
 
@@ -321,73 +319,48 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: row.plugin.s(6)
         anchors.verticalCenter: parent.verticalCenter
-        RowButton {
-            id: more
-            icon: "󰇘"
-            tint: row.accent
-            Accessible.name: row.plugin.t("actions")
-            onClicked: row.actionsRequested(more.mapToItem(row, width / 2, height / 2))
+        opacity: card.opacity * (row.group || row.highlighted || more.activeFocus || removeButton.activeFocus || pressed ? 1 : 0)
+        // The SDK emits clicked after release. Don't act on a replacement
+        // entry if the stack or ZIP selection changed during this press.
+        readonly property bool pressed: more.pressed || removeButton.pressed
+        property int pressedGeneration: -1
+        readonly property bool samePress: pressedGeneration < 0 || pressedGeneration === capture.generation
+        function clearPress() {
+            if (!pressed)
+                pressedGeneration = -1;
         }
-        RowButton {
+        onPressedChanged: {
+            if (pressed)
+                pressedGeneration = capture.generation;
+            else
+                Qt.callLater(clearPress);
+        }
+        PluginIconButton {
+            id: more
+            size: row.plugin.s(30)
+            icon: "󰇘"
+            textColor: isHoveredOrHighlighted || row.group ? row.accent : row.theme.subtext1
+            accentColor: row.accent
+            bgOpacity: isHoveredOrHighlighted ? 0.12 : 0
+            Accessible.role: Accessible.Button
+            Accessible.name: row.plugin.t("actions")
+            Accessible.onPressAction: clicked()
+            onClicked: if (controls.samePress && row.entry)
+                row.actionsRequested(more.mapToItem(row, width / 2, height / 2))
+        }
+        PluginIconButton {
             id: removeButton
             visible: !row.group
+            size: row.plugin.s(30)
             icon: "󰅖"
-            tint: row.theme.red
+            textColor: isHoveredOrHighlighted ? row.theme.red : row.theme.subtext1
+            accentColor: row.theme.red
+            bgOpacity: isHoveredOrHighlighted ? 0.12 : 0
+            Accessible.role: Accessible.Button
             Accessible.name: row.plugin.t("remove")
-            onClicked: if (row.entry)
+            Accessible.onPressAction: clicked()
+            onClicked: if (controls.samePress && row.entry)
                 row.removeRequested(row.entry.id)
         }
-    }
-
-    component RowButton: Item {
-        id: button
-        required property string icon
-        required property color tint
-        readonly property bool hovered: buttonHover.hovered
-        signal clicked
-
-        width: row.plugin.s(30)
-        height: width
-        Rectangle {
-            parent: card
-            visible: button.visible
-            x: controls.x + button.x
-            y: controls.y + button.y
-            width: button.width
-            height: button.height
-            radius: width / 2
-            color: Qt.alpha(button.tint, buttonTap.pressed ? 0.22 : button.hovered ? 0.13 : 0)
-            Behavior on color {
-                ColorAnimation {
-                    duration: 100
-                }
-            }
-            PluginIcon {
-                anchors.centerIn: parent
-                text: button.icon
-                font.pixelSize: row.plugin.s(15)
-                color: button.hovered || row.group ? button.tint : row.theme.subtext1
-                opacity: row.highlighted ? 1 : row.group ? 0.8 : 0
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: 100
-                    }
-                }
-            }
-        }
-        HoverHandler {
-            id: buttonHover
-            enabled: button.enabled
-            cursorShape: Qt.PointingHandCursor
-        }
-        RowTap {
-            id: buttonTap
-            acceptedButtons: Qt.LeftButton
-            onTapped: if (samePress)
-                button.clicked()
-        }
-        Accessible.role: Accessible.Button
-        Accessible.ignored: !button.enabled
-        Accessible.onPressAction: button.clicked()
     }
 }

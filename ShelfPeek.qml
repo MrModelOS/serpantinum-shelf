@@ -23,7 +23,6 @@ Rectangle {
     implicitHeight: content.height + 2 * inset
     radius: plugin.s(18)
     color: theme.base
-    border.color: Qt.tint(theme.surface1, Qt.alpha(accent, 0.4))
     opacity: 0
     Component.onCompleted: opacity = 1
     Behavior on opacity { NumberAnimation { duration: 130 } }

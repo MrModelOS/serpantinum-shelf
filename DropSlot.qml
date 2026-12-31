@@ -63,9 +63,7 @@ Item {
             width: parent.width - root.plugin.s(4) - (1 - root.opening) * root.plugin.s(30)
             height: parent.height - root.plugin.s(4)
             radius: root.plugin.s(12)
-            color: Qt.alpha(root.accent, 0.055 + root.snap * 0.05)
-            border.color: Qt.alpha(root.accent, 0.42 + root.snap * 0.36)
-            border.width: root.plugin.s(1)
+            color: Qt.tint(root.theme.surface0, Qt.alpha(root.accent, 0.12 + root.snap * 0.1))
             opacity: root.opening
         }
         // A faint row skeleton sits exactly where the next card's title and detail will be.

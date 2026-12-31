@@ -11,9 +11,8 @@ PluginWindow {
     readonly property var theme: plugin.theme
     readonly property bool left: plugin.setting("edge") === "left"
     readonly property int count: shelf.entries.length
-    readonly property bool hasMini: count > 0 || shelf.stackCount > 1
-    readonly property bool incoming: landing.containsDrag && !shelf.sending && !transfer.Drag.active && !mini.dragging
-    readonly property bool peeking: shelf.gesture.fileDrag && !shaker.offered && !shelf.sending && !transfer.Drag.active && !mini.dragging
+    readonly property bool incoming: visible && landing.containsDrag && !shelf.sending && !transfer.Drag.active && !mini.dragging
+    readonly property bool peeking: visible && shelf.gesture.fileDrag && !shaker.offered && !shelf.sending && !transfer.Drag.active && !mini.dragging
     property real slide: peeking ? 1 : 0
     readonly property real peek: Math.max(0, slide)
     Behavior on slide {
@@ -25,12 +24,14 @@ PluginWindow {
     }
     readonly property bool undoHere: shelf.canUndo && shelf.undoScreen === screen
     readonly property bool packing: shelf.archive.busy && shelf.archive.stackId === shelf.activeId
+    // Keep the entire surface, including the expanded drag target, clear of Quick Actions.
+    readonly property int edgeGap: Math.max(3, Math.round(plugin.s(3)))
     readonly property int inset: plugin.s(14)
     readonly property int tabWidth: mini.implicitWidth
     readonly property int tabHeight: mini.implicitHeight
     property bool pinned: false
     property bool opened: false
-    readonly property bool expanded: !transfer.fromMini && !mini.dragging && ((hasMini && opened) || pinned || incoming || invitation.running || notice.running || transfer.fromPanel || returnHold.running || (!hasMini && undoHere))
+    readonly property bool expanded: visible && !transfer.fromMini && !mini.dragging && (opened || pinned || incoming || invitation.running || notice.running || transfer.fromPanel || returnHold.running || (!count && shelf.stackCount === 1 && undoHere))
     readonly property real weight: Math.min(1, count / 16)
     readonly property int travelTime: revealMotion.duration
     property real reveal: 0
@@ -44,7 +45,7 @@ PluginWindow {
     readonly property real tabY: Math.round((height - tabHeight) / 2)
 
     function openPanel() {
-        opened = hasMini || expanded;
+        opened = true;
         if (hover.hovered)
             linger.stop();
         else
@@ -117,22 +118,29 @@ PluginWindow {
         epsilon: 0.01
     }
 
+    // Mapping the Wayland surface can synchronously notify screen changes.
+    // Apply visibility after the shell has resolved the output.
+    visible: false
+    Binding {
+        target: root
+        property: "visible"
+        value: !root.plugin.shell.isFullscreen(root.screen)
+        delayed: true
+    }
     layer: "overlay"
     exclusiveZone: -1
     anchors.right: !left
     anchors.left: left
-    implicitWidth: Math.min(screen.width, plugin.s(662))
+    margins {
+        left: root.left ? root.edgeGap : 0
+        right: root.left ? 0 : root.edgeGap
+    }
+    implicitWidth: Math.min(screen.width - edgeGap, plugin.s(662))
     implicitHeight: Math.min(screen.height, Math.max(plugin.s(432), Math.round(screen.height * 0.55)))
 
     mask: Region {
-        // Keep a single logical pixel for direct edge drops. During drag-out
-        // the application underneath must be able to receive the whole offer.
-        width: root.shelf.sending ? 0 : 1
-        x: root.left ? 0 : root.width - width
-        height: root.height
-        Region {
-            item: root.shelf.sending ? null : hitBox
-        }
+        // A visible tab is also the drop target when the shelf is empty.
+        item: root.shelf.sending ? null : hitBox
         // The extra reach exists only during a confirmed incoming transfer.
         // Never animate the hit test: reversing the artwork must not retrigger enter.
         Region {
@@ -143,17 +151,14 @@ PluginWindow {
         }
     }
 
-    ShelfPalette {
-        id: tones
-        plugin: root.plugin
-        items: !root.expanded && mini.browsing && mini.entry ? [mini.entry] : root.shelf.entries
-    }
     ShakeDrop {
         id: shaker
         plugin: root.plugin
+        suspended: !root.visible
         overShelf: root.incoming
         screen: root.screen
-        dockPoint: Qt.point(root.left ? root.tabWidth / 2 : root.screen.width - root.tabWidth / 2, root.screen.height / 2)
+        readonly property real dockInset: root.edgeGap + root.tabWidth / 2
+        dockPoint: Qt.point(root.left ? dockInset : root.screen.width - dockInset, root.screen.height / 2)
         onDocked: {
             // The stacks are shared, but this drop belongs to this screen.
             invitation.restart();
@@ -185,8 +190,10 @@ PluginWindow {
     Connections {
         target: root.shelf
         function onReveal() {
-            if (!root.shelf.sending && !mini.dragging)
+            if (root.visible && root.plugin.shell.focusedScreen === root.screen && !root.shelf.sending && !mini.dragging)
                 invitation.restart();
+            else
+                invitation.stop();
         }
         function onFeedback(key) {
             if (root.expanded && !root.shelf.sending)
@@ -273,16 +280,8 @@ PluginWindow {
         Rectangle {
             id: frame
             property real launchWidth: root.tabWidth
-            readonly property real foldedWidth: root.hasMini ? mini.width : 0
-            readonly property real restWidth: foldedWidth + (root.plugin.s(60) - foldedWidth) * root.peek
-            property real compactWidth: root.expanded ? launchWidth : restWidth
-            Behavior on compactWidth {
-                enabled: !root.expanded && !mini.visible && root.reveal > 0 && !root.peeking
-                NumberAnimation {
-                    duration: 95
-                    easing.type: Easing.OutCubic
-                }
-            }
+            readonly property real restWidth: mini.width + (root.plugin.s(60) - mini.width) * root.peek
+            readonly property real compactWidth: root.expanded ? launchWidth : restWidth
             property real reach: 0
             readonly property real progress: Math.max(0, Math.min(1, reach))
             readonly property real resistance: Math.max(0, reach - 1) * root.plugin.s(270)
@@ -319,17 +318,9 @@ PluginWindow {
             y: frameY - hitBox.y
             width: (compactWidth + (panel.width - compactWidth) * progress) * (1 - squash) + 2 * swell
             height: baseHeight * (1 - squash) + 2 * swell
-            visible: opacity > 0
-            opacity: root.hasMini ? 1 : root.reveal + (1 - root.reveal) * Math.min(1, root.peek)
             radius: root.plugin.s(16) + root.plugin.s(5) * root.reveal + root.plugin.s(32) * root.reveal * (1 - root.reveal) + swell * 0.6
-            topLeftRadius: root.left ? radius * root.reveal : radius
-            bottomLeftRadius: topLeftRadius
-            topRightRadius: root.left ? radius : radius * root.reveal
-            bottomRightRadius: topRightRadius
             readonly property real invitationAmount: Math.min(1, root.peek) * Math.max(0, 1 - 2 * root.reveal)
-            color: Qt.tint(root.theme.base, Qt.alpha(tones.accent, 0.035 * (1 - root.reveal) + 0.09 * invitationAmount))
-            border.color: root.incoming ? tones.accent : Qt.tint(root.theme.surface1, Qt.alpha(tones.accent, 0.14 + (1 - root.reveal) * (mini.browsing ? 0.46 : 0.11) + 0.4 * invitationAmount))
-            border.width: root.incoming ? root.plugin.s(2) : 1
+            color: Qt.tint(root.theme.base, Qt.alpha(root.theme.mauve, 0.16 * invitationAmount))
 
             RectangularShadow {
                 z: -1
@@ -344,7 +335,7 @@ PluginWindow {
 
             PocketMark {
                 plugin: root.plugin
-                accent: tones.accent
+                accent: root.theme.mauve
                 opening: Math.min(1, root.peek)
                 stretch: root.peek
                 opacity: frame.invitationAmount
@@ -386,7 +377,7 @@ PluginWindow {
                         id: header
                         plugin: root.plugin
                         screen: root.screen
-                        accent: tones.accent
+                        accent: root.theme.mauve
                         pinned: root.pinned
                         incoming: root.incoming
                         undoHere: root.undoHere
@@ -407,7 +398,7 @@ PluginWindow {
                     ShelfDeck {
                         id: deck
                         plugin: root.plugin
-                        accent: tones.accent
+                        accent: root.theme.mauve
                         onLeftEdge: root.left
                         incoming: root.incoming
                         reveal: root.reveal
@@ -439,7 +430,6 @@ PluginWindow {
             id: mini
             plugin: root.plugin
             onLeftEdge: root.left
-            accent: tones.accent
             x: root.left ? -hitBox.offset : parent.width - width + hitBox.offset
             y: root.tabY - hitBox.y
             width: exposedWidth
@@ -447,7 +437,7 @@ PluginWindow {
             transformOrigin: root.left ? Item.Left : Item.Right
             scale: 1 - 0.09 * root.compression
             opacity: Math.max(0, 1 - 2 * root.reveal) * Math.max(0, 1 - root.peek)
-            visible: root.hasMini && opacity > 0
+            visible: opacity > 0
             enabled: (!root.expanded && !root.peeking) || dragging
             onOpenRequested: root.openPanel()
             onDragRequested: (selection, thumbnail, gesture) => transfer.start(selection, thumbnail, gesture, true)
@@ -456,7 +446,6 @@ PluginWindow {
             id: actions
             plugin: root.plugin
             screen: root.screen
-            accent: tones.accent
             anchors.fill: parent
             z: 2
         }
@@ -486,7 +475,6 @@ PluginWindow {
         active: !!root.candidate && !peekDelay.running && width > root.plugin.s(160)
         sourceComponent: ShelfPeek {
             plugin: root.plugin
-            accent: tones.accent
             entry: root.candidate
             availableHeight: root.height - 2 * root.inset
         }

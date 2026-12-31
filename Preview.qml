@@ -26,11 +26,10 @@ Item {
             readonly property bool archive: /^(ZIP|7Z|TAR|GZ|XZ|RAR|ZST|BZ2)$/.test(extension)
             readonly property bool image: kind === "image" || !!entry?.preview
             readonly property color ink: {
-                if (kind === "link") return root.theme.sapphire;
-                if (kind === "text") return root.theme.peach;
+                if (kind === "link") return root.theme.blue;
+                if (kind === "text" || archive) return root.theme.peach;
                 if (image) return root.theme.green;
                 if (extension === "PDF") return root.theme.red;
-                if (archive) return root.theme.yellow;
                 return root.theme.blue;
             }
             readonly property real offset: root.layers === 3 ? (depth === 0 ? 0 : depth === 1 ? 1 : -1)
@@ -54,8 +53,6 @@ Item {
                 readonly property bool document: page.kind === "file" && !!page.extension && !page.image && width >= root.plugin.s(32)
                 radius: width * 0.2
                 color: Qt.tint(root.theme.mantle, Qt.alpha(page.ink, 0.14))
-                border.width: root.stack ? root.plugin.s(2) : 1
-                border.color: root.stack ? root.theme.base : Qt.alpha(root.theme.text, 0.09)
                 PluginIcon {
                     anchors.centerIn: parent
                     anchors.verticalCenterOffset: cover.document ? -page.width * 0.15 : 0
@@ -83,8 +80,7 @@ Item {
                 ShelfPhoto {
                     id: picture
                     anchors.fill: parent
-                    anchors.margins: cover.border.width
-                    radius: Math.max(0, cover.radius - cover.border.width)
+                    radius: cover.radius
                     source: page.entry?.preview || ""
                     sourceSize: Qt.size(160, 160)
                     fillMode: Image.PreserveAspectCrop

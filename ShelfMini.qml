@@ -25,7 +25,7 @@ Item {
     signal dragRequested(var selection, Item thumbnail, var gesture)
 
     implicitWidth: plugin.s(42)
-    implicitHeight: plugin.s(72)
+    implicitHeight: plugin.s(count ? 72 : 64)
     clip: true
 
     // Only the inside edge moves. The host uses this same width for its input region.
@@ -105,7 +105,7 @@ Item {
             width: root.plugin.s(30) + root.plugin.s(12) * root.opening - root.plugin.s(4) * root.sink * (1 - root.opening)
             height: width
             x: (parent.width - width) / 2 + root.inward * root.plugin.s(3) * root.pullX
-            y: root.plugin.s(10) * (1 - root.opening) + root.opening * (parent.height - height) / 2 + root.plugin.s(3) * root.pullY
+            y: (parent.height - height) / 2 - (root.count ? root.plugin.s(11) * (1 - root.opening) : 0) + root.plugin.s(3) * root.pullY
 
             Rectangle {
                 anchors.fill: parent
@@ -218,7 +218,7 @@ Item {
         }
         Rectangle {
             opacity: Math.max(0, 1 - root.opening * 3)
-            visible: opacity > 0
+            visible: root.count > 0 && opacity > 0
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
             anchors.bottomMargin: root.plugin.s(8)

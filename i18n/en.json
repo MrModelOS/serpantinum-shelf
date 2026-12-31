@@ -3,7 +3,7 @@
   "edge": "Screen edge",
   "right": "Right",
   "left": "Left",
-  "dragPeek": "Show the edge of Shelf when dragging a file",
+  "dragPeek": "Widen the Shelf tab when dragging a file",
   "dragPeekHint": "Bring the file near the tab to open Shelf. Requires Hyprland with Lua.",
   "shake": "Shake a file to summon Shelf",
   "shakeHelp": "Quickly change direction twice without releasing the file. Requires Hyprland with Lua.",

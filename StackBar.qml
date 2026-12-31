@@ -201,7 +201,7 @@ Item {
             anchors.margins: bar.plugin.s(4)
             height: parent.height
             radius: height / 2
-            color: bar.theme.mantle
+            color: bar.theme.surface0
             clip: true
 
             // Save actual edges (including a half-finished stretch) before the

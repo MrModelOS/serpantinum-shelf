@@ -116,9 +116,7 @@ Item {
         width: parent.width
         height: parent.height * 0.56
         radius: root.plugin.s(19)
-        color: Qt.tint(root.theme.base, Qt.alpha(root.ink, 0.17))
-        border.width: root.plugin.s(2)
-        border.color: root.ink
+        color: Qt.tint(root.theme.surface0, Qt.alpha(root.ink, 0.25))
         transform: Rotation {
             origin.x: flap.width / 2
             origin.y: flap.height
