@@ -9,6 +9,8 @@ PluginMain {
     readonly property var stacks: deck.stacks
     readonly property int stackCount: stacks.length
     readonly property int totalCount: stacks.reduce((sum, stack) => sum + stack.entries.length, 0)
+    // An empty page must not hide another stack or its pending Undo.
+    readonly property bool keepTab: !detector.tracksDrags || totalCount > 0 || zipper.busy || stacks.some(stack => stack.undo !== null)
     readonly property int activeIndex: deck.index
     readonly property var current: deck.stacks[deck.index]
     readonly property int activeId: current.id

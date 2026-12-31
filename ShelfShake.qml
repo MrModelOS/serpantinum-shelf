@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import "ShelfData.js" as Data
 
 Item {
     id: root
@@ -15,15 +16,17 @@ Item {
         && plugin.compositor?.name === "hyprland"
         && !!Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") && Hyprland.monitors.values.length > 0
     readonly property string mode: !requested ? "" : shakeEnabled && peekEnabled ? "both" : shakeEnabled ? "shake" : "peek"
+    // Starting the process doesn't mean Hyprland accepted the bindings.
+    readonly property bool tracksDrags: requested && peekEnabled && !closing && worker.registered
     property bool held: false
     property bool inspected: false
-    property bool fileDrag: false
+    property bool acceptedDrag: false
     signal picked(real x, real y)
 
     function finish() {
         held = false;
         inspected = false;
-        fileDrag = false;
+        acceptedDrag = false;
     }
 
     function inspect(event) {
@@ -32,7 +35,7 @@ Item {
         if (!held || !peekEnabled)
             return;
         inspected = true;
-        fileDrag = event.hasUrls && (event.supportedActions & Qt.CopyAction) !== 0;
+        acceptedDrag = Data.accepts(event);
     }
 
     function start() {
@@ -54,9 +57,14 @@ Item {
     // Close stdin on revocation so the helper can remove its bindings before restarting.
     Process {
         id: worker
+        property bool registered: false
+        stdout: SplitParser {
+            onRead: line => worker.registered = line === "ready"
+        }
         onRunningChanged: {
             if (running)
                 return;
+            registered = false;
             root.finish();
             stdinEnabled = false;
             if (root.closing) {
@@ -99,6 +107,7 @@ Item {
                 return;
             if (event.name === "configreloaded") {
                 root.finish();
+                worker.registered = false;
                 if (worker.running)
                     worker.write("reload\n");
                 else

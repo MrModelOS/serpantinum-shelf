@@ -53,6 +53,7 @@ if stopping or pipe.poll(0):
 try:
     while not stopping:
         configure(True)
+        print("ready", flush=True)
         idle = True
         if stopping or not sys.stdin.readline() or pipe.poll(0):
             break

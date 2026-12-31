@@ -12,7 +12,7 @@ PluginWindow {
     readonly property bool left: plugin.setting("edge") === "left"
     readonly property int count: shelf.entries.length
     readonly property bool incoming: visible && landing.containsDrag && !shelf.sending && !transfer.Drag.active && !mini.dragging
-    readonly property bool peeking: visible && shelf.gesture.fileDrag && !shaker.offered && !shelf.sending && !transfer.Drag.active && !mini.dragging
+    readonly property bool peeking: visible && shelf.gesture.acceptedDrag && !shaker.offered && !shelf.sending && !transfer.Drag.active && !mini.dragging
     property real slide: peeking ? 1 : 0
     readonly property real peek: Math.max(0, slide)
     Behavior on slide {
@@ -139,8 +139,8 @@ PluginWindow {
     implicitHeight: Math.min(screen.height, Math.max(plugin.s(432), Math.round(screen.height * 0.55)))
 
     mask: Region {
-        // A visible tab is also the drop target when the shelf is empty.
-        item: root.shelf.sending ? null : hitBox
+        // Give input back immediately, even while the last tab is sliding out.
+        item: !root.shelf.sending && (root.expanded || root.shelf.keepTab) ? hitBox : null
         // The extra reach exists only during a confirmed incoming transfer.
         // Never animate the hit test: reversing the artwork must not retrigger enter.
         Region {
@@ -254,6 +254,20 @@ PluginWindow {
 
     Item {
         id: hitBox
+        property real restingTab: root.shelf.keepTab ? 1 : 0
+        Behavior on restingTab {
+            NumberAnimation {
+                duration: 165
+                easing.type: Easing.InOutCubic
+            }
+        }
+        // Follow the existing drag and panel animations, including rapid reversals.
+        opacity: Math.min(1, Math.max(restingTab, root.peek, root.reveal))
+        visible: opacity > 0
+        transform: Translate {
+            x: (root.left ? -1 : 1) * root.tabWidth * (1 - hitBox.opacity)
+        }
+
         // Reserve the entire receiving path on drag enter, even before the first frame.
         // A folding panel, on the other hand, immediately gives input back to the desktop.
         readonly property real offset: root.expanded && !root.incoming ? frame.gap : 0
@@ -436,7 +450,7 @@ PluginWindow {
             height: implicitHeight
             transformOrigin: root.left ? Item.Left : Item.Right
             scale: 1 - 0.09 * root.compression
-            opacity: Math.max(0, 1 - 2 * root.reveal) * Math.max(0, 1 - root.peek)
+            opacity: hitBox.restingTab * Math.max(0, 1 - 2 * root.reveal) * Math.max(0, 1 - root.peek)
             visible: opacity > 0
             enabled: (!root.expanded && !root.peeking) || dragging
             onOpenRequested: root.openPanel()

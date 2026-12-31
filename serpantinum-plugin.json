@@ -3,7 +3,7 @@
   "api": 1,
   "id": "mrmodel.shelf",
   "name": "Shelf",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "@description",
   "authors": ["MrModelOS"],
   "license": "AGPL-3.0-or-later",
