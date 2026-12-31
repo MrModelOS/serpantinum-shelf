@@ -13,11 +13,13 @@ if not state then
     state = {}
     state.timer = hl.timer(function() state.sample() end, {timeout = period, type = "repeat"})
     __serpantinum_mrmodel_shelf_shake = state
-elseif state.owner and state.owner >= owner then
+elseif state.owner and state.owner > owner then
     return
-elseif state.remove then
-    state.remove()
 end
+-- Retune a live gesture without resetting its turns or rearming a retired owner.
+state.distance = math.floor(24 - sensitivity * 0.16 + 0.5)
+if state.owner == owner then return end
+if state.remove then state.remove() end
 -- An earlier version may have left a different sampling period. Hyprland
 -- also arms a timer when setting its timeout, even if it was disabled.
 state.timer:set_timeout(period)
@@ -40,7 +42,7 @@ local function flick(axis, pos, across)
         axis.peak, axis.cross, axis.time = pos, across, elapsed
         return false
     end
-    if math.abs(delta) < (axis.direction == 0 and 12 or 16) then return false end
+    if math.abs(delta) < (axis.direction == 0 and 0.75 * state.distance or state.distance) then return false end
 
     local fast = axis.direction ~= 0 and elapsed - axis.time <= 144
     if fast and axis.turned and elapsed - axis.since <= 256 then

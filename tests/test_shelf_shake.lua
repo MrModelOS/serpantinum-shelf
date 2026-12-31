@@ -1,11 +1,13 @@
 -- Drive the installed Lua handler at its own sample rate, without a desktop.
 local source = arg[0]:gsub("tests/test_shelf_shake.lua$", "shake.lua")
 local bindings, events, timer, point, escape = {}, {}, {}, {}, false
+local bindCount = 0
 local env = setmetatable({hl = {
     bind = function(key, callback, options)
         assert(key == "mouse:272" and options.non_consuming and options.transparent)
         local edge = options.release and "up" or "down"
         assert(not bindings[edge])
+        bindCount = bindCount + 1
         bindings[edge] = callback
         return {remove = function() bindings[edge] = nil end}
     end,
@@ -21,11 +23,21 @@ local env = setmetatable({hl = {
 }}, {__index = _G})
 function timer:set_enabled(active) self.active = active end
 function timer:set_timeout(ms) self.period, self.active = ms, true end
-local function configure(owner, install, peek, shake)
+local function loadGesture(owner, install, peek, shake, sensitivity)
     env.owner, env.install = owner, install
     env.peek, env.shake = peek ~= false, shake ~= false
+    env.sensitivity = sensitivity or 50
     assert(loadfile(source, "t", env))()
+end
+local function configure(owner, install, peek, shake)
+    loadGesture(owner, install, peek, shake)
     assert(not timer.active, "timer running at rest after install or teardown")
+end
+local function tune(owner, sensitivity)
+    local active, count = timer.active, bindCount
+    loadGesture(owner, true, true, true, sensitivity)
+    assert(bindCount == count, "sensitivity update rebound the mouse")
+    assert(timer.active == active, "sensitivity update changed tracking state")
 end
 local function begin()
     point.x, point.y, events = 0, 0, {}
@@ -108,6 +120,67 @@ expect("replacement cancels pending pickup", "pick end")
 begin()
 move(30); move(7); move(32)
 finish("retired owner cannot remove a new gesture", "pick shake end")
+
+local function checkThresholds(step)
+    local lead = step * 0.75
+    for _, axis in ipairs({"horizontal", "vertical"}) do
+        local function along(pos)
+            if axis == "horizontal" then move(pos) else move(0, pos) end
+        end
+        local label = axis .. " at sensitivity " .. env.sensitivity
+        begin()
+        along(19); along(19 - step); along(18.75)
+        expect(label .. " just short", "pick")
+        along(19)
+        finish(label .. " exact return", "pick shake end")
+        begin()
+        along(lead - 0.25); along(-18); along(lead)
+        finish(label .. " short lead-in", "pick end")
+        begin()
+        along(lead); along(-18); along(lead)
+        finish(label .. " exact lead-in", "pick shake end")
+    end
+end
+checkThresholds(16)
+begin()
+move(19); move(9); move(19)
+finish("default ignores small shake", "pick end")
+tune(2, 0)
+checkThresholds(24)
+begin()
+move(26); move(6); move(26)
+finish("low ignores medium shake", "pick end")
+begin()
+move(19); move(9); move(19)
+finish("low ignores small shake", "pick end")
+begin()
+move(31); move(4); move(31)
+finish("low accepts large shake", "pick shake end")
+begin()
+move(19)
+expect("pickup before tuning", "pick")
+tune(2, 100)
+expect("tuning preserves pickup", "pick")
+move(9); move(19)
+finish("high recognizes small shake during same hold", "pick shake end")
+checkThresholds(8)
+begin()
+move(13.75); move(-13.75); move(13.75)
+finish("high ignores jitter below pickup", "")
+begin()
+move(14)
+finish("high picks up at 14 pixels", "pick end")
+begin()
+for i = 1, 80 do move(i * 12, i % 2 == 0 and 11 or -11) end
+finish("high ignores wobbly straight drag", "pick end")
+begin()
+move(19); move(9, 0, 280); move(19)
+finish("high ignores slow return", "pick end")
+tune(1, 0)
+begin()
+move(19); move(9); move(19)
+finish("retired owner cannot lower sensitivity", "pick shake end")
+
 local function fastDragThenShake()
     begin()
     move(28); move(410, 15, 200)

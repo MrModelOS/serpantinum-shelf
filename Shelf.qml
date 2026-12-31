@@ -9,7 +9,7 @@ PluginWindow {
     id: root
     readonly property var shelf: plugin.main
     readonly property var theme: plugin.theme
-    readonly property bool left: plugin.setting("edge") === "left"
+    readonly property bool left: shelf.onLeftEdge
     readonly property int count: shelf.entries.length
     readonly property bool incoming: visible && landing.containsDrag && !shelf.sending && !transfer.Drag.active && !mini.dragging
     readonly property bool peeking: visible && shelf.gesture.acceptedDrag && !shaker.offered && !shelf.sending && !transfer.Drag.active && !mini.dragging
@@ -28,7 +28,14 @@ PluginWindow {
     readonly property int edgeGap: Math.max(3, Math.round(plugin.s(3)))
     readonly property int inset: plugin.s(14)
     readonly property int tabWidth: mini.implicitWidth
-    readonly property int tabHeight: mini.implicitHeight
+    readonly property int tabHeight: Math.min(screen.height, mini.implicitHeight)
+    // Keep the entire drag reach on this output. Move the bounded surface first,
+    // then move the tab within it when the surface reaches the top or bottom.
+    readonly property int reachHeight: Math.min(screen.height, plugin.s(164))
+    readonly property real dockY: reachHeight / 2 + (screen.height - reachHeight) * shelf.position / 100
+    readonly property int surfaceY: Math.max(0, Math.min(screen.height - implicitHeight, Math.round(dockY - implicitHeight / 2)))
+    readonly property real centerY: dockY - surfaceY
+    readonly property int tabY: Math.round(centerY - tabHeight / 2)
     property bool pinned: false
     property bool opened: false
     readonly property bool expanded: visible && !transfer.fromMini && !mini.dragging && (opened || pinned || incoming || invitation.running || notice.running || transfer.fromPanel || returnHold.running || (!count && shelf.stackCount === 1 && undoHere))
@@ -41,8 +48,11 @@ PluginWindow {
     // Keep the header at the top of the tallest page visited in this opening.
     property real tallest: 0
     readonly property real panelX: left ? inset : width - inset - panel.width
-    readonly property real panelY: Math.max(0, Math.round((height - Math.max(tallest, panel.height)) / 2))
-    readonly property real tabY: Math.round((height - tabHeight) / 2)
+    readonly property real panelY: {
+        const spare = Math.max(0, implicitHeight - tallest);
+        const pad = Math.min(plugin.s(10), Math.floor(spare / 2));
+        return Math.max(pad, Math.min(spare - pad, Math.round(centerY - tallest / 2)));
+    }
 
     function openPanel() {
         opened = true;
@@ -129,9 +139,11 @@ PluginWindow {
     }
     layer: "overlay"
     exclusiveZone: -1
-    anchors.right: !left
-    anchors.left: left
+    anchors.top: true
+    anchors.right: !root.left
+    anchors.left: root.left
     margins {
+        top: root.surfaceY
         left: root.left ? root.edgeGap : 0
         right: root.left ? 0 : root.edgeGap
     }
@@ -146,8 +158,8 @@ PluginWindow {
         Region {
             width: root.peeking ? Math.min(root.width, root.plugin.s(104)) : 0
             x: root.left ? 0 : root.width - width
-            height: Math.min(root.height, root.plugin.s(164))
-            y: Math.round((root.height - height) / 2)
+            height: root.reachHeight
+            y: Math.round(root.centerY - height / 2)
         }
     }
 
@@ -158,7 +170,7 @@ PluginWindow {
         overShelf: root.incoming
         screen: root.screen
         readonly property real dockInset: root.edgeGap + root.tabWidth / 2
-        dockPoint: Qt.point(root.left ? dockInset : root.screen.width - dockInset, root.screen.height / 2)
+        dockPoint: Qt.point(root.left ? dockInset : root.screen.width - dockInset, root.dockY)
         onDocked: {
             // The stacks are shared, but this drop belongs to this screen.
             invitation.restart();
@@ -378,7 +390,7 @@ PluginWindow {
                     readonly property real naturalHeight: deck.y + deck.implicitHeight + root.plugin.s(10)
                     // After a tall stack, a pinned short page can end above the tab.
                     // Stretch only the drop slot so the visible target meets the edge.
-                    height: root.incoming ? Math.max(naturalHeight, (Math.min(root.height, root.tallest) + root.tabHeight) / 2) : naturalHeight
+                    height: root.incoming ? Math.max(naturalHeight, root.tabY + root.tabHeight - root.panelY) : naturalHeight
                     onNaturalHeightChanged: if (root.expanded && naturalHeight > root.tallest)
                         root.tallest = naturalHeight
                     transform: Scale {
@@ -447,7 +459,7 @@ PluginWindow {
             x: root.left ? -hitBox.offset : parent.width - width + hitBox.offset
             y: root.tabY - hitBox.y
             width: exposedWidth
-            height: implicitHeight
+            height: root.tabHeight
             transformOrigin: root.left ? Item.Left : Item.Right
             scale: 1 - 0.09 * root.compression
             opacity: hitBox.restingTab * Math.max(0, 1 - 2 * root.reveal) * Math.max(0, 1 - root.peek)

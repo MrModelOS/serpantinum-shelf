@@ -3,7 +3,7 @@
   "api": 1,
   "id": "mrmodel.shelf",
   "name": "Shelf",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "@description",
   "authors": ["MrModelOS"],
   "license": "AGPL-3.0-or-later",
@@ -23,16 +23,6 @@
     "windows": [
       {"id": "shelf", "file": "Shelf.qml", "autostart": true, "perScreen": true}
     ],
-    "settings": [
-      {
-        "key": "edge", "type": "select", "label": "@edge", "default": "right",
-        "options": [
-          {"value": "right", "label": "@right"},
-          {"value": "left", "label": "@left"}
-        ]
-      },
-      {"key": "dragPeek", "type": "switch", "label": "@dragPeek", "description": "@dragPeekHint", "default": true},
-      {"key": "shake", "type": "switch", "label": "@shake", "description": "@shakeHelp", "default": true}
-    ]
+    "settings": "Settings.qml"
   }
 }

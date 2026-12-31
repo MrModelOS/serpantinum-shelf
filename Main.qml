@@ -4,13 +4,20 @@ import "ShelfData.js" as Data
 
 PluginMain {
     id: shelf
+    readonly property bool onLeftEdge: plugin.setting("edge", "right") === "left"
+    readonly property int position: {
+        const value = plugin.setting("position", 50);
+        return Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(value))) : 50;
+    }
+    readonly property bool alwaysVisible: plugin.setting("emptyTab", "auto") === "always"
+
     // Publish the index and stacks together so changing the last stack is atomic.
     property var deck: Data.createDeck()
     readonly property var stacks: deck.stacks
     readonly property int stackCount: stacks.length
     readonly property int totalCount: stacks.reduce((sum, stack) => sum + stack.entries.length, 0)
     // An empty page must not hide another stack or its pending Undo.
-    readonly property bool keepTab: !detector.tracksDrags || totalCount > 0 || zipper.busy || stacks.some(stack => stack.undo !== null)
+    readonly property bool keepTab: alwaysVisible || !detector.tracksDrags || totalCount > 0 || zipper.busy || stacks.some(stack => stack.undo !== null)
     readonly property int activeIndex: deck.index
     readonly property var current: deck.stacks[deck.index]
     readonly property int activeId: current.id

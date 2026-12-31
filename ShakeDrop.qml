@@ -13,7 +13,8 @@ PluginWindow {
 
     readonly property var shelf: plugin.main
     readonly property bool available: !suspended && !!shelf && !shelf.sending && shelf.gesture.requested
-        && (checking ? shelf.gesture.held && shelf.gesture.peekEnabled : shelf.gesture.shakeEnabled)
+    readonly property bool canCheck: available && shelf.gesture.held && shelf.gesture.peekEnabled
+    readonly property bool canShake: available && shelf.gesture.shakeEnabled
     enum Phase {
         Dormant,
         Checking,
@@ -29,7 +30,9 @@ PluginWindow {
     property bool painted: false
     readonly property bool offered: phase === ShakeDrop.Offered
     readonly property bool accepting: phase === ShakeDrop.Probing || offered
-    onAvailableChanged: if (!available && phase !== ShakeDrop.Dormant)
+    onCanCheckChanged: if (!canCheck && checking)
+        dismiss()
+    onCanShakeChanged: if (!canShake && !checking && phase !== ShakeDrop.Dormant)
         dismiss()
 
     // Positions from Hyprland and dockPoint are logical pixels. Only design
@@ -98,7 +101,7 @@ PluginWindow {
         direction = Qt.point(dx, dy);
         painted = false;
         phase = identify ? ShakeDrop.Checking : ShakeDrop.Probing;
-        if (available)
+        if (identify ? canCheck : canShake)
             visible = true;
         else
             dismiss();
@@ -191,7 +194,7 @@ PluginWindow {
                 Qt.callLater(root.leave, root.attempt);
                 return;
             }
-            if (!root.accepting || !root.available || !Data.accepts(event)) {
+            if (!root.accepting || !root.canShake || !Data.accepts(event)) {
                 event.accepted = false;
                 if (root.accepting)
                     Qt.callLater(root.leave, root.attempt);
@@ -217,7 +220,7 @@ PluginWindow {
             Qt.callLater(root.leave, root.attempt)
         onDropped: event => {
             event.accepted = false;
-            if (!root.offered || !root.available)
+            if (!root.offered || !root.canShake)
                 return;
             const attempt = root.attempt;
             let received;

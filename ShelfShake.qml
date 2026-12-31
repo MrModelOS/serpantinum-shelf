@@ -9,15 +9,27 @@ Item {
     required property var plugin
     property bool loaded: false
     property bool closing: false
-    readonly property bool peekEnabled: plugin.setting("dragPeek")
-    readonly property bool shakeEnabled: plugin.setting("shake")
-    readonly property bool requested: loaded && (shakeEnabled || peekEnabled)
-        && plugin.grantedList.indexOf("exec") >= 0 && plugin.grantedList.indexOf("compositor") >= 0
-        && plugin.compositor?.name === "hyprland"
+    readonly property bool peekEnabled: plugin.setting("dragPeek", true)
+    readonly property bool shakeEnabled: plugin.setting("shake", true)
+    readonly property int sensitivity: {
+        const value = Number(plugin.setting("sensitivity", 50));
+        return Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(value))) : 50;
+    }
+    readonly property var missingPermissions: ["exec", "compositor"].filter(key => !plugin.grantedList.includes(key))
+    readonly property bool supported: plugin.compositor?.name === "hyprland"
         && !!Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") && Hyprland.monitors.values.length > 0
+    readonly property bool requested: loaded && (shakeEnabled || peekEnabled) && !missingPermissions.length && supported
     readonly property string mode: !requested ? "" : shakeEnabled && peekEnabled ? "both" : shakeEnabled ? "shake" : "peek"
     // Starting the process doesn't mean Hyprland accepted the bindings.
-    readonly property bool tracksDrags: requested && peekEnabled && !closing && worker.registered
+    readonly property bool ready: requested && !closing && worker.registered
+    readonly property bool tracksDrags: ready && peekEnabled
+    property string failure: ""
+    readonly property string status: !peekEnabled && !shakeEnabled ? "gesturesOff"
+        : missingPermissions.length ? "gesturesDenied"
+        : !supported ? "gesturesUnsupported"
+        : failure ? failure
+        : !ready ? "gesturesStarting"
+        : !peekEnabled ? "shakeReady" : !shakeEnabled ? "peekReady" : "gesturesReady"
     property bool held: false
     property bool inspected: false
     property bool acceptedDrag: false
@@ -41,10 +53,24 @@ Item {
     function start() {
         if (!requested || closing || worker.running)
             return;
-        worker.command = ["python3", "-I", plugin.path + "/shake.py", mode];
+        failure = "";
+        worker.launched = false;
+        worker.missingCtl = false;
+        worker.sentSensitivity = sensitivity;
+        worker.command = ["python3", "-I", plugin.path + "/shake.py", mode, String(sensitivity)];
         worker.stdinEnabled = true;
         worker.running = true;
     }
+
+    // Also catch changes made while the helper was starting or reloading.
+    function tune() {
+        if (!ready || !shakeEnabled || worker.sentSensitivity === sensitivity)
+            return;
+        worker.sentSensitivity = sensitivity;
+        worker.write(sensitivity + "\n");
+    }
+    onSensitivityChanged: tune()
+    onReadyChanged: if (ready) tune()
 
     function stop() {
         finish();
@@ -57,9 +83,18 @@ Item {
     // Close stdin on revocation so the helper can remove its bindings before restarting.
     Process {
         id: worker
+        property bool launched: false
+        property bool missingCtl: false
         property bool registered: false
+        property int sentSensitivity: 50
+        onStarted: launched = true
         stdout: SplitParser {
-            onRead: line => worker.registered = line === "ready"
+            onRead: line => {
+                if (line === "ready")
+                    worker.registered = true;
+                else if (line === "hyprctlMissing")
+                    worker.missingCtl = true;
+            }
         }
         onRunningChanged: {
             if (running)
@@ -72,7 +107,8 @@ Item {
                 if (root.requested)
                     Qt.callLater(root.start);
             } else if (root.requested) {
-                root.plugin.log.warn(root.plugin.t("shakeUnavailable"));
+                root.failure = !launched ? "pythonMissing" : missingCtl ? "hyprctlMissing" : "gesturesRejected";
+                root.plugin.log.warn(root.plugin.t(root.failure));
                 root.plugin.main.feedback("shakeUnavailable");
             }
         }
@@ -83,6 +119,8 @@ Item {
             stop();
         else if (requested)
             start();
+        else
+            failure = "";
     }
     Component.onDestruction: stop()
 
@@ -114,7 +152,7 @@ Item {
                     root.start();
                 return;
             }
-            if (event.name !== "custom" || !worker.running || root.plugin.main.sending)
+            if (event.name !== "custom" || !root.ready || root.plugin.main.sending)
                 return;
             if (event.data === "mrmodel.shelf.end") {
                 root.finish();
