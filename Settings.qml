@@ -20,16 +20,13 @@ SettingsPage {
         verticalPadding: page.plugin.s(9)
         descriptionColor: page.theme.subtext1
         baseColor: Qt.alpha(page.theme.surface1, 0.35)
-        borderColor: page.theme.mauve
     }
 
     component ChoiceRow: OptionRow {
         id: choiceRow
         required property var choices
-        borderWidth: selector.activeFocus ? 1 : 0
 
         PluginDropdown {
-            id: selector
             Layout.fillWidth: choiceRow.stacked
             Layout.preferredWidth: page.controlWidth
             plugin: page.plugin
@@ -47,10 +44,8 @@ SettingsPage {
 
     component ToggleRow: OptionRow {
         id: toggleRow
-        borderWidth: toggle.activeFocus ? 1 : 0
 
         PluginSwitch {
-            id: toggle
             plugin: page.plugin
             settingKey: toggleRow.settingKey
             defaultValue: true
@@ -67,7 +62,6 @@ SettingsPage {
         readonly property alias effectiveValue: slider.effectiveValue
         stackBelowWidth: 410
         controlSpacing: page.plugin.s(10)
-        borderWidth: slider.activeFocus ? 1 : 0
         titleColor: adjustable ? page.theme.text : page.theme.subtext0
 
         PluginSlider {

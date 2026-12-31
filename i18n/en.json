@@ -29,7 +29,7 @@
   "previewHint": "Drag the sample file to the selected edge or click it.",
   "previewDrag": "Release the file over the tab.",
   "previewShake": "Drag the file to the edge or give it a shake.",
-  "previewDone": "Success! The sample stays in the preview.",
+  "previewDone": "Success. The sample stays in the preview.",
   "previewPlay": "Show how to drag a file to Shelf",
   "shakeHint": "Drop on Shelf",
   "shakeUnavailable": "Shelf gestures unavailable",

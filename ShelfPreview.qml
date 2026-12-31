@@ -195,10 +195,11 @@ Rectangle {
             y: floating ? Math.max(0, Math.min(desk.height - height, file.cy - height / 2 + desk.unit * 12))
                         : desk.dockY - height / 2
             radius: desk.unit * 13
-            color: root.theme.mantle
-            border.width: Math.max(1, desk.unit * 2)
-            border.color: root.done ? root.theme.green : desk.hot ? root.theme.mauve : root.theme.surface1
+            color: root.done ? root.theme.green
+                 : desk.hot || root.flying ? Qt.tint(root.theme.base, Qt.alpha(root.theme.mauve, 0.34))
+                 : root.theme.base
             opacity: reveal
+            Behavior on color { ColorAnimation { duration: 120 } }
             Behavior on reveal { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
             Behavior on expansion { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
             Behavior on x {
@@ -219,7 +220,7 @@ Rectangle {
             PluginIcon {
                 anchors.centerIn: parent
                 text: "󰄬"
-                color: root.theme.green
+                color: root.theme.crust
                 font.pixelSize: Math.max(1, Math.round(32 * desk.unit))
                 scale: root.done ? 1 : 0
                 Behavior on scale { NumberAnimation { duration: 230; easing.type: Easing.OutBack } }
@@ -234,9 +235,9 @@ Rectangle {
             width: 58 * desk.unit
             height: 66 * desk.unit
             radius: 16 * desk.unit
-            color: Qt.alpha(root.theme.mantle, pointer.containsMouse ? 0.35 : 0.20)
-            border.width: Math.max(1, 2 * desk.unit)
-            border.color: activeFocus ? root.theme.text : Qt.alpha(root.theme.text, 0.25)
+            color: activeFocus ? Qt.tint(root.theme.base, Qt.alpha(root.theme.mauve, pointer.containsMouse ? 0.4 : 0.3))
+                 : pointer.containsMouse ? root.theme.surface1 : root.theme.surface0
+            Behavior on color { ColorAnimation { duration: 120 } }
             opacity: root.phase === ShelfPreview.Idle || root.phase === ShelfPreview.Pressing ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 130 } }
             activeFocusOnTab: true
@@ -310,8 +311,7 @@ Rectangle {
             opacity: desk.hot ? 0.55 : 1
             Behavior on opacity { NumberAnimation { duration: 100 } }
             ShapePath {
-                strokeColor: Qt.alpha(root.theme.crust, 0.7)
-                strokeWidth: 1.5
+                strokeColor: "transparent"
                 fillColor: root.theme.text
                 PathSvg { path: "M6 0 H23 L36 13 V40 Q36 46 30 46 H6 Q0 46 0 40 V6 Q0 0 6 0 Z" }
             }
